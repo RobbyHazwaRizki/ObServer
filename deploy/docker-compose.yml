@@ -1,0 +1,61 @@
+services:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.2.1
+    container_name: observer-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      POST: 0
+      EXEC: 0
+      VOLUMES: 0
+      IMAGES: 0
+      NETWORKS: 0
+      AUTH: 0
+      BUILD: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      NODES: 0
+      PLUGINS: 0
+      SECRETS: 0
+      SERVICES: 0
+      SESSION: 0
+      SWARM: 0
+      SYSTEM: 0
+      TASKS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - internal
+
+  observer:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: observer
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64
+    volumes:
+      - ./data:/data
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${BIND_PORT:-8080}:8080"
+    depends_on:
+      - docker-socket-proxy
+    networks:
+      - internal
+      - default
+
+networks:
+  internal:
+    internal: true
