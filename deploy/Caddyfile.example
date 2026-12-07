@@ -1,0 +1,8 @@
+# Example Caddyfile for internal HTTPS reverse proxy over ZeroTier / LAN.
+# Replace <ZEROTIER_OR_LAN_HOST> with your internal hostname or IP.
+# With HTTPS enabled here, set SECURE_COOKIES=true in .env.
+
+<ZEROTIER_OR_LAN_HOST> {
+    tls internal
+    reverse_proxy 127.0.0.1:8080
+}
