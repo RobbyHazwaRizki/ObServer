@@ -1,0 +1,16 @@
+{
+  "name": "ObServer",
+  "short_name": "ObServer",
+  "description": "Lightweight homelab server monitoring",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/static/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

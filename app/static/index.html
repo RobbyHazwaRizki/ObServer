@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ObServer</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">ObServer</div>
+    <div id="global-status" class="status-badge status-normal">Normal</div>
+  </header>
+
+  <main id="app" class="container"></main>
+
+  <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Navigasi utama">
+    <button type="button" class="nav-btn active" data-view="summary">Ringkasan</button>
+    <button type="button" class="nav-btn" data-view="metrics">Metrik</button>
+    <button type="button" class="nav-btn" data-view="disks">Disk</button>
+    <button type="button" class="nav-btn" data-view="containers">Container</button>
+    <button type="button" class="nav-btn" data-view="events">Peristiwa</button>
+    <button type="button" class="nav-btn" data-view="settings">Pengaturan</button>
+  </nav>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
