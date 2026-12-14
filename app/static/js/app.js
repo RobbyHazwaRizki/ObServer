@@ -209,7 +209,9 @@ async function loadView(view) {
         <div class="metric-label">Uptime</div>
         <div>${Math.floor((m.uptime_seconds || 0) / 3600)} jam</div>
       </div>
+      <button id="goto-events" type="button" class="secondary">Lihat Riwayat Peristiwa</button>
     `;
+    document.getElementById("goto-events").addEventListener("click", () => loadView("events"));
   } else if (view === "metrics") {
     const hist = await api(`/api/metrics/history?range=${currentRange}`);
     appEl.innerHTML = `
