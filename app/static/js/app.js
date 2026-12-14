@@ -435,6 +435,8 @@ async function init() {
     return;
   }
   try {
+    const csrfRes = await api("/api/auth/csrf");
+    csrfToken = csrfRes.csrf_token || "";
     await loadView("summary");
     navEl.classList.remove("hidden");
   } catch {
