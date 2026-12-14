@@ -17,6 +17,7 @@ from app.security.auth import (
     clear_failed_attempts,
     create_session,
     delete_session,
+    get_current_user,
     record_failed_attempt,
     require_csrf,
     verify_password,
@@ -188,3 +189,10 @@ def logout(
 
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"status": "ok"}
+
+
+@router.get("/csrf")
+def get_csrf_token(
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, str]:
+    return {"csrf_token": user["csrf_token"]}
