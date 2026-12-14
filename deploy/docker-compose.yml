@@ -54,6 +54,7 @@ services:
       - /sys/class/power_supply:/sys/class/power_supply:ro
     ports:
       - "${BIND_HOST:-127.0.0.1}:${BIND_PORT:-8080}:8080"
+      - "${BIND_HOST_LAN:-127.0.0.1}:${BIND_PORT:-8080}:8080"
     depends_on:
       - docker-socket-proxy
     networks:
