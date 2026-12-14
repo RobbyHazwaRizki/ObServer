@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
 import psutil
+
+logger = logging.getLogger(__name__)
 
 
 def _read_temperature() -> float | None:
@@ -49,6 +52,7 @@ def collect_disks() -> list[dict[str, Any]]:
         try:
             usage = psutil.disk_usage(part.mountpoint)
         except PermissionError:
+            logger.debug("Skipping inaccessible mountpoint %s", part.mountpoint)
             continue
         disks.append(
             {

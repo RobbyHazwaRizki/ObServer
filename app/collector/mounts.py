@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
 import psutil
+
+logger = logging.getLogger(__name__)
 
 
 def parse_monitored_mounts(monitored_mounts: str) -> list[str]:
@@ -36,7 +39,7 @@ def check_mounts(paths: list[str]) -> list[dict[str, Any]]:
                 total_gb = round(usage.total / (1024**3), 2)
                 free_gb = round(usage.free / (1024**3), 2)
             except OSError:
-                pass
+                logger.debug("Could not read disk usage for %s", mount_path)
 
         healthy = exists and readable
         results.append(
