@@ -296,7 +296,7 @@ async function loadView(view) {
           <input id="temp_th" type="number" value="${escapeHtml(s.temp_threshold)}">
           <label for="webhook_url">Webhook n8n URL (opsional)</label>
           <input id="webhook_url" type="url" placeholder="https://n8n.local/webhook/...">
-          <label><input id="webhook_enabled" type="checkbox" ${s.webhook_enabled ? "checked" : ""} style="width:auto;min-height:auto;margin-right:8px;">Aktifkan Webhook n8n</label>
+          <label class="checkbox-row"><input id="webhook_enabled" type="checkbox" ${s.webhook_enabled ? "checked" : ""}><span>Aktifkan Webhook n8n</span></label>
           <button type="submit" class="primary">Simpan Pengaturan</button>
         </form>
         <button id="test-tg" type="button" class="secondary">Uji Alert Telegram</button>

@@ -181,7 +181,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def security_headers_middleware(request: Request, call_next) -> Response:
         response: Response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+            "object-src 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
