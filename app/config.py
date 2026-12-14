@@ -21,6 +21,11 @@ class Settings(BaseModel):
     telegram_bot_token: str = Field(default="")
     telegram_chat_id: str = Field(default="")
     metrics_interval_seconds: int = Field(default=15, ge=1, le=3600)
+    power_supply_dir: str = Field(default="/sys/class/power_supply")
+    monitored_mounts: str = Field(default="")
+    n8n_webhook_url: str = Field(default="")
+    smart_report_path: str = Field(default="/host-helper/smart.json")
+    boot_report_path: str = Field(default="/host-helper/boot.json")
 
     @field_validator("app_env")
     @classmethod
@@ -37,6 +42,38 @@ class Settings(BaseModel):
         if parsed.scheme not in {"http", "https", "tcp"} or not parsed.netloc:
             raise ValueError("DOCKER_PROXY_URL must be a valid http/https/tcp URL with host")
         return v.strip().rstrip("/")
+
+    @field_validator("n8n_webhook_url")
+    @classmethod
+    def validate_n8n_webhook_url(cls, v: str) -> str:
+        val = v.strip()
+        if not val:
+            return ""
+        parsed = urlparse(val)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("N8N_WEBHOOK_URL must be a valid http/https URL")
+        return val
+
+    @field_validator("monitored_mounts")
+    @classmethod
+    def validate_monitored_mounts(cls, v: str) -> str:
+        val = v.strip()
+        if not val:
+            return ""
+        for part in val.split(","):
+            p = part.strip()
+            if not p or ".." in p or not p.startswith("/"):
+                raise ValueError("MONITORED_MOUNTS must contain absolute paths without '..'")
+        return val
+
+    @field_validator("smart_report_path", "boot_report_path")
+    @classmethod
+    def validate_report_paths(cls, v: str) -> str:
+        if not v.startswith("/") or "\x00" in v:
+            raise ValueError("report paths must be absolute paths without NUL bytes")
+        if ".." in v.split("/"):
+            raise ValueError("report paths must not contain '..'")
+        return v
 
     @model_validator(mode="after")
     def validate_production_secret(self) -> "Settings":
@@ -60,6 +97,11 @@ def load_settings() -> Settings:
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
         metrics_interval_seconds=int(os.getenv("METRICS_INTERVAL_SECONDS", "15")),
+        smart_report_path=os.getenv("SMART_REPORT_PATH", "/host-helper/smart.json"),
+        boot_report_path=os.getenv("BOOT_REPORT_PATH", "/host-helper/boot.json"),
+        power_supply_dir=os.getenv("POWER_SUPPLY_DIR", "/sys/class/power_supply").strip(),
+        monitored_mounts=os.getenv("MONITORED_MOUNTS", "").strip(),
+        n8n_webhook_url=os.getenv("N8N_WEBHOOK_URL", "").strip(),
     )
 
 

@@ -48,6 +48,10 @@ services:
     pids_limit: 64
     volumes:
       - ./data:/data
+      # Read-only outputs from host-helper (smart.json, boot.json)
+      - /var/lib/observer-helper:/host-helper:ro
+      # Battery/charger sysfs (read-only)
+      - /sys/class/power_supply:/sys/class/power_supply:ro
     ports:
       - "${BIND_HOST:-127.0.0.1}:${BIND_PORT:-8080}:8080"
     depends_on:

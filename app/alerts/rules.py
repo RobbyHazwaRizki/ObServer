@@ -4,13 +4,15 @@ import time
 from typing import Any
 
 from app.alerts.telegram import TelegramAlertError, send_telegram_message
+from app.alerts.webhook import WebhookError, send_webhook
 from app.config import Settings
-from app.database import db_session
+from app.database import db_session, get_setting
 
 DEFAULT_THRESHOLDS = {
     "ram_threshold": 85.0,
     "disk_threshold": 85.0,
     "temp_threshold": 80.0,
+    "battery_threshold": 20.0,
     "alert_cooldown_seconds": 900.0,
 }
 
@@ -43,6 +45,9 @@ async def evaluate_alerts(
     settings: Settings,
     metrics: dict[str, Any],
     containers: list[dict[str, Any]] | None = None,
+    disk_health: list[dict[str, Any]] | None = None,
+    mounts: list[dict[str, Any]] | None = None,
+    battery: dict[str, Any] | None = None,
 ) -> list[str]:
     thresholds = get_alert_thresholds(settings.db_path)
     cooldown = thresholds["alert_cooldown_seconds"]
@@ -72,6 +77,30 @@ async def evaluate_alerts(
                     (f"container_down:{name}", f"Container stopped: {name} ({c.get('state')})")
                 )
 
+    if disk_health:
+        for d in disk_health:
+            if d.get("health_status") == "failing" or d.get("smart_status") == "FAILED":
+                dev = d.get("device") or "unknown"
+                triggered.append(
+                    (f"smart_fail:{dev}", f"SMART health check failed on {dev}")
+                )
+
+    if battery:
+        if battery.get("ac_online") is False:
+            triggered.append(("ac_offline", "AC power disconnected (running on battery)"))
+        pct = battery.get("percent")
+        if pct is not None and pct <= thresholds["battery_threshold"]:
+            triggered.append(("battery_low", f"Battery low: {pct}%"))
+
+    if mounts:
+        for m in mounts:
+            if m.get("healthy") is False:
+                mpath = m.get("path") or "unknown"
+                triggered.append((f"mount_unhealthy:{mpath}", f"Mount unhealthy: {mpath}"))
+
+    webhook_url = get_setting(settings.db_path, "webhook_url") or settings.n8n_webhook_url
+    webhook_enabled = get_setting(settings.db_path, "webhook_enabled", "false") == "true"
+
     sent_messages: list[str] = []
     for key, msg in triggered:
         if not _can_send(key, cooldown):
@@ -89,6 +118,15 @@ async def evaluate_alerts(
                     text=f"ObServer Alert: {msg}",
                 )
             except TelegramAlertError:
+                pass
+        if webhook_url and (webhook_enabled or settings.n8n_webhook_url):
+            try:
+                await send_webhook(
+                    webhook_url=webhook_url,
+                    event_type="alert",
+                    message=msg,
+                )
+            except WebhookError:
                 pass
         sent_messages.append(msg)
 

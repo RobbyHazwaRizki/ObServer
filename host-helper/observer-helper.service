@@ -1,0 +1,15 @@
+[Unit]
+Description=ObServer Host Helper (SMART & Boot State)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/observer-helper/smart-report.sh
+ExecStart=/usr/local/lib/observer-helper/boot-report.sh boot
+ExecStop=/usr/local/lib/observer-helper/boot-report.sh shutdown
+RemainAfterExit=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
