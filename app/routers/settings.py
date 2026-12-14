@@ -3,11 +3,12 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.alerts.rules import get_alert_thresholds
+from app.alerts.webhook import validate_webhook_url
 from app.config import Settings, get_settings
-from app.database import db_session
+from app.database import db_session, get_setting
 from app.security.auth import (
     get_current_user,
     hash_password,
@@ -22,7 +23,17 @@ class SettingsUpdate(BaseModel):
     ram_threshold: float = Field(ge=10.0, le=100.0)
     disk_threshold: float = Field(ge=10.0, le=100.0)
     temp_threshold: float = Field(ge=30.0, le=120.0)
+    battery_threshold: float = Field(default=20.0, ge=1.0, le=100.0)
     alert_cooldown_seconds: float = Field(ge=60.0, le=86400.0)
+    webhook_url: str | None = Field(default=None, max_length=2048)
+    webhook_enabled: bool = False
+
+    @field_validator("webhook_url")
+    @classmethod
+    def validate_webhook(cls, value: str | None) -> str | None:
+        if value is None or value.strip() == "":
+            return ""
+        return validate_webhook_url(value)
 
 
 class PasswordChangeRequest(BaseModel):
@@ -55,11 +66,15 @@ def read_settings(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
     thresholds = get_alert_thresholds(settings.db_path)
+    webhook_url = get_setting(settings.db_path, "webhook_url")
+    webhook_enabled = get_setting(settings.db_path, "webhook_enabled", "false") == "true"
     return {
         **thresholds,
         "telegram_configured": bool(
             settings.telegram_bot_token and settings.telegram_chat_id
         ),
+        "webhook_configured": bool(webhook_url and webhook_enabled),
+        "webhook_enabled": webhook_enabled,
     }
 
 
@@ -70,7 +85,10 @@ def update_settings(
     user: dict[str, Any] = Depends(require_csrf),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    updates = payload.model_dump()
+    updates = payload.model_dump(exclude_unset=True)
+    if "webhook_url" in updates and updates["webhook_url"] is None:
+        updates["webhook_url"] = ""
+    public_updates = {key: value for key, value in updates.items() if key != "webhook_url"}
     with db_session(settings.db_path) as conn:
         for key, value in updates.items():
             conn.execute(
@@ -81,14 +99,14 @@ def update_settings(
                     value = excluded.value,
                     updated_at = datetime('now')
                 """,
-                (key, str(value)),
+                (key, str(value).lower() if isinstance(value, bool) else str(value)),
             )
         client_ip = request.client.host if request.client else None
         conn.execute(
             "INSERT INTO audit_log (user_id, action, ip_address) VALUES (?, ?, ?)",
             (user["user_id"], "update_settings", client_ip),
         )
-    return {"status": "ok", **updates}
+    return {"status": "ok", **public_updates}
 
 
 @router.post("/settings/password")
