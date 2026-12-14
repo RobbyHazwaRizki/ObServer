@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def _read_text(path: Path) -> str | None:
@@ -37,7 +40,7 @@ def collect_battery(
                 try:
                     battery_percent = int(cap_str)
                 except ValueError:
-                    pass
+                    logger.debug("Invalid battery capacity value: %s", cap_str)
             battery_status = _read_text(entry / "status") or "Unknown"
         elif supply_type == "Mains":
             online_str = _read_text(entry / "online")

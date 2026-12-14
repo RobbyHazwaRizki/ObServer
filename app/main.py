@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,7 @@ from app.routers import auth, metrics, setup, totp
 from app.routers import settings as settings_router
 from app.security.auth import get_current_user, require_csrf
 
+logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
@@ -67,12 +69,12 @@ async def _collector_loop(cfg: Settings) -> None:
                         ),
                     )
             except Exception:
-                pass
+                logger.warning("Failed to insert metrics sample", exc_info=True)
 
         try:
             update_heartbeat(cfg.db_path)
         except Exception:
-            pass
+            logger.warning("Failed to update heartbeat", exc_info=True)
 
         if tick % 20 == 0:
             try:
@@ -92,7 +94,7 @@ async def _collector_loop(cfg: Settings) -> None:
                     )
                 cleanup_retention(cfg.db_path)
             except Exception:
-                pass
+                logger.warning("Failed hourly aggregation or retention cleanup", exc_info=True)
 
         containers: list[dict[str, Any]] | None = None
         try:
@@ -108,7 +110,7 @@ async def _collector_loop(cfg: Settings) -> None:
                     cfg.db_path, cfg.smart_report_path
                 )
             except Exception:
-                pass
+                logger.warning("Failed to collect SMART disk health", exc_info=True)
 
         if data is not None:
             try:
@@ -121,7 +123,7 @@ async def _collector_loop(cfg: Settings) -> None:
                     battery=battery,
                 )
             except Exception:
-                pass
+                logger.warning("Failed to evaluate alerts", exc_info=True)
 
         await asyncio.sleep(cfg.metrics_interval_seconds)
 
@@ -179,7 +181,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def security_headers_middleware(request: Request, call_next) -> Response:
         response: Response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+            "object-src 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"

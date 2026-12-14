@@ -27,15 +27,18 @@ def db_session(db_path: str) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
-def _ensure_column(
-    conn: sqlite3.Connection,
-    table: str,
-    column: str,
-    ddl: str,
-) -> None:
-    columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
-    if column not in columns:
-        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+_USER_COLUMN_MIGRATIONS = (
+    ("totp_secret_enc", "ALTER TABLE users ADD COLUMN totp_secret_enc TEXT"),
+    ("totp_pending_enc", "ALTER TABLE users ADD COLUMN totp_pending_enc TEXT"),
+    ("totp_enabled", "ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0"),
+)
+
+
+def _migrate_user_columns(conn: sqlite3.Connection) -> None:
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+    for column, ddl in _USER_COLUMN_MIGRATIONS:
+        if column not in columns:
+            conn.execute(ddl)
 
 
 def init_db(db_path: str) -> None:
@@ -133,9 +136,7 @@ def init_db(db_path: str) -> None:
         )
 
         # Migrations for databases created by the v0.1 build.
-        _ensure_column(conn, "users", "totp_secret_enc", "TEXT")
-        _ensure_column(conn, "users", "totp_pending_enc", "TEXT")
-        _ensure_column(conn, "users", "totp_enabled", "INTEGER NOT NULL DEFAULT 0")
+        _migrate_user_columns(conn)
 
 
 

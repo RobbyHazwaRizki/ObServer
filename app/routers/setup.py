@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings, get_settings
 from app.database import db_session
-from app.security.auth import hash_password
+from app.security.auth import check_rate_limit, hash_password, record_failed_attempt
 
 router = APIRouter(prefix="/api/setup", tags=["setup"])
 
@@ -29,9 +29,14 @@ def initial_setup(
     request: Request,
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str]:
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(client_ip)
+
     with db_session(settings.db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
         if row and row["cnt"] > 0:
+            record_failed_attempt(client_ip)
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Setup is already completed",
@@ -42,7 +47,6 @@ def initial_setup(
             "INSERT INTO users (username, password_hash) VALUES (?, ?)",
             (payload.username, password_hash),
         )
-        client_ip = request.client.host if request.client else None
         conn.execute(
             "INSERT INTO audit_log (user_id, action, ip_address) VALUES (?, ?, ?)",
             (cursor.lastrowid, "initial_setup", client_ip),

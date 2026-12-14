@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -7,6 +8,8 @@ from app.alerts.telegram import TelegramAlertError, send_telegram_message
 from app.alerts.webhook import WebhookError, send_webhook
 from app.config import Settings
 from app.database import db_session, get_setting
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_THRESHOLDS = {
     "ram_threshold": 85.0,
@@ -28,7 +31,7 @@ def get_alert_thresholds(db_path: str) -> dict[str, float]:
                 try:
                     thresholds[row["key"]] = float(row["value"])
                 except ValueError:
-                    pass
+                    logger.warning("Invalid threshold value for key %s", row["key"])
     return thresholds
 
 
@@ -118,7 +121,7 @@ async def evaluate_alerts(
                     text=f"ObServer Alert: {msg}",
                 )
             except TelegramAlertError:
-                pass
+                logger.warning("Failed to deliver Telegram alert")
         if webhook_url and (webhook_enabled or settings.n8n_webhook_url):
             try:
                 await send_webhook(
@@ -127,7 +130,7 @@ async def evaluate_alerts(
                     message=msg,
                 )
             except WebhookError:
-                pass
+                logger.warning("Failed to deliver webhook alert")
         sent_messages.append(msg)
 
     return sent_messages

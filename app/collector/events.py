@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,8 @@ from app.alerts.telegram import TelegramAlertError, send_telegram_message
 from app.alerts.webhook import WebhookError, send_webhook
 from app.config import Settings
 from app.database import db_session, get_setting
+
+logger = logging.getLogger(__name__)
 
 
 def detect_unclean_shutdown(
@@ -25,7 +28,7 @@ def detect_unclean_shutdown(
                     "timestamp": data.get("timestamp"),
                 }
         except (OSError, ValueError):
-            pass
+            logger.debug("Could not read boot report at %s", boot_report_path)
 
     with db_session(db_path) as conn:
         last_event = conn.execute(
@@ -64,7 +67,7 @@ async def notify_unclean_shutdown(cfg: Settings, info: dict[str, Any]) -> None:
                 text=msg,
             )
         except TelegramAlertError:
-            pass
+            logger.warning("Failed to send unclean shutdown Telegram alert")
 
     webhook_url = get_setting(cfg.db_path, "webhook_url") or cfg.n8n_webhook_url
     webhook_enabled = get_setting(cfg.db_path, "webhook_enabled", "false") == "true"
@@ -72,4 +75,4 @@ async def notify_unclean_shutdown(cfg: Settings, info: dict[str, Any]) -> None:
         try:
             await send_webhook(webhook_url, "unclean_shutdown", msg)
         except WebhookError:
-            pass
+            logger.warning("Failed to send unclean shutdown webhook alert")

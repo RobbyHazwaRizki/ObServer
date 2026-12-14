@@ -10,6 +10,8 @@ from app.alerts.webhook import validate_webhook_url
 from app.config import Settings, get_settings
 from app.database import db_session, get_setting
 from app.security.auth import (
+    SESSION_COOKIE_NAME,
+    _hash_token,
     get_current_user,
     hash_password,
     require_csrf,
@@ -131,6 +133,15 @@ def change_password(
             "UPDATE users SET password_hash = ? WHERE id = ?",
             (new_hash, user["user_id"]),
         )
+        raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+        if raw_token:
+            current_hash = _hash_token(raw_token, settings.session_secret)
+            conn.execute(
+                "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                (user["user_id"], current_hash),
+            )
+        else:
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["user_id"],))
         client_ip = request.client.host if request.client else None
         conn.execute(
             "INSERT INTO audit_log (user_id, action, ip_address) VALUES (?, ?, ?)",
